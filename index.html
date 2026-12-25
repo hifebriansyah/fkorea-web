@@ -1,0 +1,1098 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#100f12" />
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+  <title>fkorea</title>
+  <style>
+    :root {
+      --bg: #100f12;
+      --surface: #18171c;
+      --surface-2: #222028;
+      --border: #2c2935;
+      --text: #f3f2f7;
+      --muted: #9893a5;
+      --accent: #db2777;
+      --accent-hover: #ec4899;
+      --green: #22c55e;
+      --blue: #3b82f6;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(16, 15, 18, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: none;
+    }
+    .nav {
+      max-width: 1180px; margin: 0 auto; padding: 12px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .brand {
+      font-weight: 700; font-size: 18px; letter-spacing: -0.02em;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+    .disk-ring {
+      display: inline-flex; align-items: center; justify-content: center;
+      height: 40px; padding: 0 14px; border-radius: 999px; background: transparent;
+      border: 1.5px solid var(--accent); color: var(--text);
+      font-size: 11px; font-weight: 700; position: relative; cursor: default;
+    }
+    .disk-tip {
+      display: none; position: absolute; right: 0; top: 38px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      padding: 5px 9px; border-radius: 7px; font-size: 11px; font-weight: 600;
+      white-space: nowrap; z-index: 50; box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+    }
+    .disk-ring:hover .disk-tip { display: block; }
+    .nav-links { display: flex; gap: 10px; align-items: center; }
+    .nav-pill {
+      display: inline-flex; align-items: center; gap: 4px; padding: 4px;
+      height: 40px; background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+    }
+    .nav-btn {
+      padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 500;
+      color: var(--muted); cursor: pointer; border: none; background: transparent;
+      display: inline-flex; align-items: center; justify-content: center; transition: background .15s, color .15s;
+    }
+    .nav-btn:hover { color: var(--text); }
+    .nav-btn.active { color: #fff; background: var(--accent); }
+    main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 60px; }
+    .section-title {
+      font-size: 16px; font-weight: 600; margin: 24px 0 14px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 16px;
+    }
+    .tabs {
+      display: flex; width: 100%; gap: 4px; padding: 4px; margin-bottom: 18px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+    }
+    .tab {
+      flex: 1; text-align: center; padding: 8px 12px; border-radius: 999px;
+      font-size: 13px; font-weight: 600; color: var(--muted);
+      background: transparent; border: none; cursor: pointer; transition: background .15s, color .15s;
+    }
+    .tab.active { color: #fff; background: var(--accent); }
+    .tab:hover:not(.active) { color: var(--text); }
+    .card {
+      position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      overflow: hidden; cursor: pointer; transition: transform .15s, border-color .15s;
+      display: block; aspect-ratio: 16/9;
+    }
+    .card:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .card-img { width: 100%; height: 100%; object-fit: cover; display: block; background: var(--surface-2); }
+    .card-grad {
+      position: absolute; inset: 0;
+      background: linear-gradient(to top, rgba(10,9,13,0.94) 0%, rgba(10,9,13,0.35) 45%, transparent 75%);
+      display: flex; flex-direction: column; justify-content: flex-end; padding: 10px;
+    }
+    .card-title {
+      font-size: 13px; font-weight: 700; line-height: 1.25;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .card-meta { font-size: 11px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .badge {
+      position: absolute; top: 8px; right: 8px; background: rgba(16,15,18,0.85);
+      border: 1px solid var(--accent); color: #fff; font-size: 10px; font-weight: 700;
+      padding: 2px 7px; border-radius: 99px;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    }
+    .pill-green { background: rgba(34,197,94,.16); color: #86efac; }
+    .pill-blue { background: rgba(59,130,246,.16); color: #93c5fd; }
+    .pill-amber { background: rgba(245,158,11,.16); color: #fcd34d; }
+    .pill-muted { background: var(--surface-2); color: var(--muted); }
+    .search-bar {
+      display: flex; align-items: center; width: 100%; margin-bottom: 20px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 4px;
+    }
+    .search-bar:focus-within { border-color: var(--accent); }
+    .search-bar input {
+      flex: 1; background: transparent; border: none; color: var(--text);
+      padding: 8px 16px; font-size: 14px; outline: none;
+    }
+    .search-bar .btn { border-radius: 999px; height: 36px; min-width: 44px; }
+    input, select {
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      padding: 10px 14px; border-radius: 10px; font-size: 14px; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    .search-bar input { flex: 1; }
+    .btn {
+      background: var(--accent); color: #fff; border: none; padding: 9px 16px;
+      border-radius: 9px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn-ghost {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { border-color: var(--accent); background: var(--surface); }
+    .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 7px; }
+    .hero {
+      display: flex; gap: 20px; background: var(--surface); border: 1px solid var(--accent);
+      border-radius: 14px; padding: 18px; margin-bottom: 20px; flex-wrap: wrap;
+    }
+    .hero img { width: 340px; max-width: 100%; aspect-ratio: 16/9; align-self: flex-start; object-fit: cover; border-radius: 10px; background: var(--surface-2); }
+    .hero-info { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 10px; }
+    .hero-title { font-size: 22px; font-weight: 700; margin: 0; }
+    .hero-desc { font-size: 13px; color: var(--muted); line-height: 1.5; max-height: 118px; overflow-y: auto; white-space: pre-line; }
+    .player-box {
+      background: #000; border: 1px solid var(--border); border-radius: 14px;
+      overflow: hidden; margin-bottom: 20px; position: relative;
+    }
+    .next-overlay {
+      position: absolute; right: 18px; bottom: 84px; z-index: 10;
+      background: rgba(16, 15, 18, 0.92); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 16px;
+      display: flex; align-items: center; gap: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+    }
+    .player-head {
+      background: var(--surface); padding: 10px 16px; font-size: 13px; font-weight: 600;
+      display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border);
+    }
+    video { width: 100%; max-height: 70vh; display: block; background: #000; }
+    .video-wrap { position: relative; }
+    .controls {
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 9; padding: 28px 12px 8px;
+      background: linear-gradient(transparent, rgba(0,0,0,.8)); transition: opacity .2s;
+    }
+    .ctl-row { display: flex; align-items: center; gap: 4px; }
+    .ctl {
+      width: 36px; height: 36px; padding: 8px; border: 0; border-radius: 50%; flex: none;
+      background: transparent; color: #fff; cursor: pointer; font-size: 12px; font-weight: 700;
+    }
+    .ctl:hover { background: rgba(255,255,255,.18); }
+    .ctl svg { width: 20px; height: 20px; display: block; }
+    .ctl-rate { width: auto; border-radius: 18px; }
+    .ctl-time { font-size: 12px; color: #fff; margin: 0 auto 0 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .controls input[type=range] {
+      -webkit-appearance: none; appearance: none; height: 4px; padding: 0; margin: 0; border: 0; border-radius: 2px; cursor: pointer;
+      background: linear-gradient(to right, var(--accent) var(--pos, 0%), rgba(255,255,255,.3) var(--pos, 0%));
+    }
+    .controls input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+    .controls input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
+    #seek { display: block; width: 100%; margin-bottom: 6px; }
+    #vol { width: 70px; }
+    @media (max-width: 600px) { #vol { display: none; } }
+    .player-box.idle .controls { opacity: 0; pointer-events: none; }
+    .player-box.idle .video-wrap { cursor: none; }
+    /* Keep the "Playing" bar clear of the sticky header when scrolled to. */
+    #player-slot { scroll-margin-top: 80px; }
+    #player-slot:is(:fullscreen, .cover) { background: #000; }
+    #player-slot:is(:fullscreen, .cover) .player-box { height: 100%; margin: 0; border: 0; border-radius: 0; }
+    #player-slot:is(:fullscreen, .cover) .video-wrap { height: 100%; }
+    #player-slot:is(:fullscreen, .cover) video { width: 100%; height: 100%; max-height: none; }
+    #player-slot.fill:is(:fullscreen, .cover) video { object-fit: cover; }
+    #player-slot:is(:fullscreen, .cover) .player-head { position: absolute; top: 0; left: 0; right: 0; z-index: 11; background: rgba(16,15,18,.75); border: 0; transition: opacity .2s; }
+    #player-slot:is(:fullscreen, .cover) .idle .player-head { opacity: 0; pointer-events: none; }
+    /* Fullscreen asked for by the remote: browsers allow the real one only after a click on the page. */
+    #player-slot.cover { position: fixed; inset: 0; z-index: 100; }
+    body:has(#player-slot.cover) { overflow: hidden; }
+    .remote-on { color: var(--accent-hover); }
+    dialog {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 18px;
+      padding: 0; width: min(360px, calc(100vw - 32px)); text-align: center;
+    }
+    .dialog-in { padding: 24px; }
+    dialog::backdrop { background: rgba(0,0,0,.65); }
+    dialog h2 { font-size: 18px; margin: 0 0 6px; }
+    dialog p { font-size: 13px; color: var(--muted); line-height: 1.5; margin: 0; }
+    #remote-qr { width: 220px; height: 220px; margin: 18px auto 14px; padding: 14px; background: #fff; border-radius: 14px; }
+    #remote-qr svg { display: block; width: 100%; height: 100%; }
+    #remote-code { font-size: 28px; font-weight: 700; letter-spacing: .16em; margin: 4px 0 14px; font-variant-numeric: tabular-nums; }
+    #remote-phones { color: var(--text); font-weight: 600; }
+    .dialog-row { display: flex; justify-content: center; gap: 8px; margin-top: 18px; }
+    #toast {
+      position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 110; padding: 11px 18px;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 22px; font-size: 14px; font-weight: 500;
+    }
+    .subs {
+      position: absolute; left: 6%; right: 6%; bottom: 5%; z-index: 8; pointer-events: none; text-align: center;
+      font-size: clamp(15px, 2.4vw, 34px); line-height: 1.35; font-weight: 600; color: #fff; white-space: pre-line;
+      text-shadow: 0 0 4px #000, 0 1px 3px #000, 0 0 10px rgba(0,0,0,.8); transition: bottom .2s;
+    }
+    .player-box:not(.idle) .subs { bottom: 84px; }
+    .pill-red { background: rgba(239,68,68,.18); color: #fca5a5; }
+    .note { color: var(--muted); font-size: 13px; }
+    .ep-list { display: flex; flex-direction: column; gap: 8px; }
+    .ep-row {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .ep-left { display: flex; align-items: center; gap: 12px; min-width: 180px; }
+    .ep-num { font-weight: 700; font-size: 14px; min-width: 80px; }
+    .ep-actions { display: flex; align-items: center; gap: 8px; }
+    .progress-wrap {
+      width: 160px; height: 6px; background: var(--surface-2); border-radius: 999px; overflow: hidden;
+    }
+    .progress-fill { height: 100%; background: var(--blue); transition: width .3s; }
+    @media (max-width: 600px) {
+      .grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      main { padding: 14px 12px 40px; }
+      .ctl-pip, .ctl-fill { display: none; }
+    }
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+    }
+    :focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+    .search-bar input:focus-visible, video:focus-visible { outline: none; }
+    * { -webkit-tap-highlight-color: transparent; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav">
+      <a class="brand" href="/" title="fkorea" aria-label="fkorea" onclick="spaLink(event)">
+        <img src="/logo.svg" width="36" height="36" style="display:block" alt="" />
+      </a>
+      <div class="nav-links">
+        <div class="nav-pill">
+          <a class="nav-btn" id="nav-list" href="/" title="Home" aria-label="Home" onclick="spaLink(event)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></a>
+          <a class="nav-btn" id="nav-downloads" href="/downloads" title="Downloads &amp; Settings" aria-label="Downloads &amp; Settings" onclick="spaLink(event)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg></a>
+          <a class="nav-btn" id="nav-search" href="/search" title="Search" aria-label="Search" onclick="spaLink(event)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></a>
+          <button class="nav-btn" id="nav-remote" title="Remote control" aria-label="Remote control" onclick="openRemote()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 12a9 9 0 0 1 8 8"/><path d="M2 16a5 5 0 0 1 4 4"/><line x1="2" x2="2.01" y1="20" y2="20"/></svg></button>
+        </div>
+        <div class="disk-ring" id="disk-ring" aria-label="Free disk space">
+          <span id="disk-pct">--%</span>
+          <span class="disk-tip" id="disk-tip">-- / -- GB</span>
+        </div>
+      </div>
+    </div>
+  </header>
+  <main id="app"></main>
+  <dialog id="remote-box" aria-labelledby="remote-title" onclick="if(event.target===this)this.close()" onclose="remoteBoxClosed()">
+    <div class="dialog-in">
+      <h2 id="remote-title">Use your phone as a remote</h2>
+      <p>In the fkorea app, tap the same icon as here and scan this code.</p>
+      <div id="remote-qr"></div>
+      <p>Or type it:</p>
+      <div id="remote-code">······</div>
+      <p id="remote-phones" role="status"></p>
+      <div class="dialog-row">
+        <button class="btn btn-sm btn-ghost" id="remote-off" onclick="stopRemote()">Disconnect</button>
+        <button class="btn btn-sm" onclick="document.getElementById('remote-box').close()">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    const app = document.getElementById('app');
+    let pollTimer = null;
+    let current = null; // the drama on this page: { drama, episodes }
+    let nextEpTimer = null;
+    let nowPlaying = null; // what is in the player, for the remote
+    let visit = 0; // grows with every page, so late answers of the page before are dropped
+
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    async function api(path, body, method) {
+      const r = await fetch(path, body === undefined ? { method: method || 'GET' } : {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || `The server answered ${r.status}`);
+      return data;
+    }
+    // For buttons: says what went wrong.
+    async function attempt(work) {
+      try { await work(); } catch (e) { toast(e.message); }
+    }
+
+    function fmtMB(b) {
+      if (!b || b <= 0) return '0 MB';
+      const mb = b / (1024 * 1024);
+      return mb >= 1024 ? (mb / 1024).toFixed(2) + ' GB' : mb.toFixed(1) + ' MB';
+    }
+    function fmtSpeed(bps) {
+      if (!bps || bps <= 0) return '';
+      const mb = bps / (1024 * 1024);
+      return mb >= 1 ? mb.toFixed(1) + ' MB/s' : (bps / 1024).toFixed(0) + ' KB/s';
+    }
+
+    function toast(text) {
+      document.getElementById('toast')?.remove();
+      const el = document.createElement('div');
+      el.id = 'toast';
+      el.setAttribute('role', 'status');
+      el.textContent = text;
+      (document.fullscreenElement || document.body).appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    // Only touches the page when something changed, so a click is never lost to a refresh.
+    function setHtml(el, html) {
+      if (el && el.shown !== html) { el.shown = html; el.innerHTML = html; }
+    }
+
+    function nav(path) {
+      history.pushState({}, '', path);
+      window.scrollTo(0, 0);
+      return renderRoute();
+    }
+    function spaLink(e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      nav(e.currentTarget.getAttribute('href'));
+    }
+    window.addEventListener('popstate', renderRoute);
+
+    function renderRoute() {
+      visit++;
+      clearInterval(pollTimer);
+      cancelNextEp();
+      current = null;
+      const p = location.pathname;
+      document.querySelectorAll('a.nav-btn').forEach(b => {
+        const on = b.getAttribute('href') === p;
+        b.classList.toggle('active', on);
+        if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      });
+      document.title = 'fkorea';
+      const page = p === '/search' ? renderSearchPage : p === '/downloads' ? renderDownloadsPage : p.startsWith('/drama/') ? renderDramaPage : renderListPage;
+      const mine = visit;
+      return page(() => mine === visit).catch(e => {
+        if (mine === visit) app.innerHTML = `<p class="note" role="alert">${esc(e.message)}</p><button class="btn btn-ghost" onclick="renderRoute()">Try again</button>`;
+      });
+    }
+    function poll(work) {
+      let busy = false;
+      pollTimer = setInterval(async () => {
+        if (busy || document.hidden) return;
+        busy = true;
+        try { await work(); } catch (_e) {} // the next round tries again
+        busy = false;
+      }, 1500);
+    }
+
+    function renderCards(items, empty) {
+      if (!items.length) return `<p class="note">${empty}</p>`;
+      return '<div class="grid">' + items.map(d => `
+        <a class="card" href="/drama/${d.id}" onclick="spaLink(event)">
+          <img class="card-img" src="/cover/${d.id}" loading="lazy" alt="" onerror="this.style.visibility='hidden'" />
+          ${d.downloaded ? `<div class="badge">${d.downloaded} MP4</div>` : ''}
+          <div class="card-grad">
+            <div class="card-title">${esc(d.title)}</div>
+            <div class="card-meta">${[d.episodes ? plural(d.episodes) : '', esc(d.status)].filter(Boolean).join(' • ')}</div>
+          </div>
+        </a>
+      `).join('') + '</div>';
+    }
+    const plural = n => `${n} episode${n === 1 ? '' : 's'}`;
+
+    const TABS = { list: 'List', new: 'New', popular: 'Popular' };
+    async function renderListPage(here) {
+      const asked = new URLSearchParams(location.search).get('tab');
+      const tab = Object.hasOwn(TABS, asked) ? asked : 'list';
+      app.innerHTML = `
+        <nav class="tabs" aria-label="Lists">
+          ${Object.entries(TABS).map(([key, name]) => `<a class="tab ${tab === key ? 'active' : ''}" ${tab === key ? 'aria-current="page"' : ''} href="/?tab=${key}" onclick="spaLink(event)">${name}</a>`).join('')}
+        </nav>
+        <div id="cards"><p class="note">Loading…</p></div>
+      `;
+      const data = await api('/api/lists?tab=' + tab);
+      if (here()) document.getElementById('cards').innerHTML = renderCards(data.items, 'Your list is empty. Open a drama and press “Add to List”.');
+    }
+
+    async function renderSearchPage() {
+      const q = new URLSearchParams(location.search).get('q') || '';
+      app.innerHTML = `
+        <form class="search-bar" role="search" onsubmit="doSearch(event)">
+          <input id="sq" type="text" value="${esc(q)}" aria-label="Search dramas" placeholder="Search dramas (e.g. Goblin, True Beauty)..." />
+          <button class="btn" type="submit" title="Search" aria-label="Search" style="padding:0 14px;display:inline-flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
+        </form>
+        <div id="search-results"></div>
+      `;
+      if (q) runSearch(q); else document.getElementById('sq').focus();
+    }
+    function doSearch(e) {
+      e.preventDefault();
+      const q = document.getElementById('sq').value.trim();
+      if (!q) return;
+      history.replaceState({}, '', '/search?q=' + encodeURIComponent(q));
+      runSearch(q);
+    }
+    let searches = 0;
+    async function runSearch(q) {
+      const box = document.getElementById('search-results'), mine = ++searches;
+      box.innerHTML = '<p class="note">Searching…</p>';
+      let html;
+      try { html = renderCards((await api('/api/search?q=' + encodeURIComponent(q))).items, 'No dramas found.'); }
+      catch (e) { html = `<p class="note" role="alert">${esc(e.message)}</p>`; }
+      if (mine === searches) box.innerHTML = html;
+    }
+
+    const epName = n => `Episode ${n}`;
+    const findEp = id => current?.episodes.find(e => e.id === id);
+    const isDone = e => e?.job?.state === 'done';
+
+    async function renderDramaPage(here) {
+      const id = location.pathname.split('/')[2];
+      app.innerHTML = '<p class="note">Loading drama…</p>';
+      const load = async () => {
+        const data = await api('/api/drama/' + encodeURIComponent(id));
+        if (here()) current = data;
+        return here();
+      };
+      if (!await load()) return;
+      const d = current.drama;
+      document.title = `${d.title} · fkorea`;
+      app.innerHTML = `
+        <div class="hero">
+          <img src="/cover/${d.id}" alt="" onerror="this.style.visibility='hidden'" />
+          <div class="hero-info">
+            <h1 class="hero-title">${esc(d.title)}</h1>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              ${[d.status, d.country, d.released.slice(0, 4), plural(current.episodes.length)].filter(Boolean).map(t => `<span class="pill pill-muted">${esc(t)}</span>`).join('')}
+            </div>
+            <div class="hero-desc">${esc(d.description.trim() || 'No description.')}</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap" id="hero-buttons"></div>
+          </div>
+        </div>
+        <div id="player-slot"></div>
+        <div class="section-title"><span>Episodes</span></div>
+        <div class="ep-list" id="ep-list-box"></div>
+      `;
+      showDrama();
+      poll(async () => { if (await load()) showDrama(); });
+    }
+    async function reloadDrama() {
+      const mine = visit, data = await api('/api/drama/' + current.drama.id);
+      if (mine === visit) { current = data; showDrama(); }
+    }
+
+    const missing = () => current.episodes.filter(e => !e.job || e.job.state === 'error' || e.job.state === 'cancelled').map(e => e.id);
+
+    function showDrama() {
+      const n = missing().length, on = current.drama.inList;
+      setHtml(document.getElementById('hero-buttons'), `
+        <button class="btn btn-sm ${on ? 'btn-ghost' : ''}" onclick="toggleList()">${on ? 'In List (Remove)' : '+ Add to List'}</button>
+        ${n ? `<button class="btn btn-sm btn-ghost" onclick="queue(missing())">Download All (${n})</button>` : ''}
+      `);
+      setHtml(document.getElementById('ep-list-box'), current.episodes.map(ep => `
+        <div class="ep-row">
+          <div class="ep-left">
+            <span class="ep-num">${epName(ep.number)}</span>
+            ${statusPill(ep.job)}
+            ${ep.sub || isDone(ep) ? '' : '<span class="pill pill-muted">No subtitles yet</span>'}
+          </div>
+          <div class="ep-actions">
+            ${progressBar(ep.job)}
+            ${epButton(ep)}
+          </div>
+        </div>
+      `).join('') || '<p class="note">No episodes yet.</p>');
+    }
+
+    const percent = j => j.total ? Math.min(100, Math.floor(j.done / j.total * 100)) : 0;
+    function statusPill(j) {
+      if (!j || j.state === 'cancelled') return '<span class="pill pill-muted">Not Downloaded</span>';
+      if (j.state === 'done') return `<span class="pill pill-green">MP4 Ready (${fmtMB(j.size)})</span>`;
+      if (j.state === 'queued') return '<span class="pill pill-amber">Queued</span>';
+      if (j.state === 'error') return `<span class="pill pill-red">Error: ${esc(j.error || 'failed')}</span>`;
+      if (!j.done) return '<span class="pill pill-blue">Finding the video…</span>';
+      if (j.total && j.done >= j.total) return '<span class="pill pill-blue">Making the MP4…</span>';
+      return `<span class="pill pill-blue">${[j.total ? percent(j) + '%' : '', fmtMB(j.done) + (j.total ? ' / ' + fmtMB(j.total) : ''), fmtSpeed(j.speed)].filter(Boolean).join(' • ')}</span>`;
+    }
+    const progressBar = j => j?.state === 'downloading' ? `<div class="progress-wrap"><div class="progress-fill" style="width:${percent(j)}%"></div></div>` : '';
+    const cancelButton = (j, name) => `<button class="btn btn-sm btn-ghost" aria-label="Cancel ${esc(name)}" onclick="cancelDownload(${j.epId})">Cancel</button>`;
+    function epButton(ep) {
+      const state = ep.job?.state, name = epName(ep.number);
+      if (state === 'done') return `<button class="btn btn-sm" aria-label="Play ${name}" onclick="playEp(${ep.id})">▶ Play</button>`;
+      if (state === 'queued' || state === 'downloading') return cancelButton(ep.job, name);
+      return `<button class="btn btn-sm btn-ghost" aria-label="Download ${name}" onclick="queue([${ep.id}])">${state === 'error' ? 'Try Again' : 'Download MP4'}</button>`;
+    }
+
+    const queue = episodes => attempt(async () => {
+      await api('/api/download', { dramaId: current.drama.id, episodes });
+      await reloadDrama();
+    });
+    const toggleList = () => attempt(async () => {
+      await api('/api/list', { id: current.drama.id, on: !current.drama.inList });
+      await reloadDrama();
+    });
+    const cancelDownload = epId => attempt(async () => {
+      await api('/api/download/' + epId, undefined, 'DELETE');
+      if (current) await reloadDrama(); else await updateDownloads();
+    });
+
+    function cancelNextEp() {
+      clearInterval(nextEpTimer);
+      document.getElementById('next-overlay')?.remove();
+    }
+
+    // Player controls. All buttons live in one bar, so they show and hide together.
+    // Icons are Lucide.
+    const ICONS = {
+      captions: '<rect width="18" height="14" x="3" y="5" rx="2" ry="2"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/>',
+      play: '<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>',
+      pause: '<rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/>',
+      volume: '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>',
+      muted: '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/>',
+      pip: '<path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4"/><rect width="10" height="7" x="12" y="13" rx="2"/>',
+      full: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+      unfull: '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>',
+      fill: '<path d="m15 15 6 6"/><path d="m15 9 6-6"/><path d="M21 16v5h-5"/><path d="M21 8V3h-5"/><path d="M3 16v5h5"/><path d="m3 21 6-6"/><path d="M3 8V3h5"/><path d="M9 9 3 3"/>',
+      unfill: '<path d="m15 15 6 6m-6-6v4.8m0-4.8h4.8"/><path d="M9 19.8V15m0 0H4.2M9 15l-6 6"/><path d="M15 4.2V9m0 0h4.8M15 9l6-6"/><path d="M9 4.2V9m0 0H4.2M9 9 3 3"/>',
+    };
+    const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
+    const isFull = () => !!document.fullscreenElement || !!document.querySelector('#player-slot.cover');
+    const getVid = () => document.getElementById('vid-el');
+    function setCtl(id, name, label) {
+      const b = document.getElementById(id);
+      if (b) { b.innerHTML = icon(name); b.title = label; b.setAttribute('aria-label', label); }
+    }
+    function fmtTime(t) {
+      if (!isFinite(t)) return '0:00';
+      t = Math.floor(t);
+      const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = String(t % 60).padStart(2, '0');
+      return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+    }
+
+    let idleTimer = null;
+    function hideControls() {
+      const box = document.getElementById('player-box'), vid = getVid();
+      clearTimeout(idleTimer);
+      if (box && vid && !vid.paused) box.classList.add('idle');
+    }
+    function wakeControls() {
+      const box = document.getElementById('player-box');
+      if (!box) return;
+      box.classList.remove('idle');
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(hideControls, 2500);
+    }
+
+    function togglePlay() {
+      const vid = getVid();
+      if (!vid) return;
+      if (vid.paused) vid.play().catch(() => {}); else vid.pause();
+    }
+    // Mouse: click plays/pauses. Touch: the first tap only shows the controls, the next hides them.
+    let tapWasIdle = false;
+    function videoDown() { tapWasIdle = document.getElementById('player-box').classList.contains('idle'); }
+    function videoClick(e) {
+      if (e.pointerType !== 'touch') togglePlay();
+      else if (tapWasIdle) wakeControls();
+      else hideControls();
+    }
+    function cycleRate() {
+      const vid = getVid(), rates = [1, 1.25, 1.5, 2, 0.75];
+      vid.playbackRate = rates[(rates.indexOf(vid.playbackRate) + 1) % rates.length];
+    }
+    function togglePip() {
+      if (document.pictureInPictureElement) document.exitPictureInPicture();
+      else getVid().requestPictureInPicture?.().catch(() => {});
+    }
+
+    // The player slot goes fullscreen, not the video: it survives episode changes and
+    // keeps our controls visible. "fill" crops the video to cover the whole screen.
+    function toggleFull(fill) {
+      const slot = document.getElementById('player-slot');
+      if (!isFull()) {
+        slot.classList.toggle('fill', fill);
+        if (slot.requestFullscreen) slot.requestFullscreen().catch(() => {});
+        else getVid().webkitEnterFullscreen?.(); // iPhone
+      } else if (fill) {
+        slot.classList.toggle('fill');
+        syncFull();
+      } else exitFull();
+    }
+    function exitFull() {
+      document.querySelector('#player-slot.cover')?.classList.remove('cover');
+      if (document.fullscreenElement) document.exitFullscreen();
+      syncFull();
+    }
+    function closePlayer() {
+      cancelNextEp();
+      exitFull();
+      document.getElementById('player-slot').innerHTML = '';
+      nowPlaying = null;
+      reportRemote();
+    }
+    function syncFull() {
+      if (!getVid()) return;
+      const on = isFull();
+      const filled = on && document.getElementById('player-slot').classList.contains('fill');
+      setCtl('full-btn', on ? 'unfull' : 'full', on ? 'Exit fullscreen (f)' : 'Fullscreen (f)');
+      setCtl('fill-btn', filled ? 'unfill' : 'fill', filled ? 'Fit to screen' : 'Fill screen');
+      reportRemote();
+    }
+    document.addEventListener('fullscreenchange', () => { syncFull(); wakeControls(); });
+
+    document.addEventListener('keydown', e => {
+      const vid = getVid();
+      if (!vid || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target.closest('input:not([type=range]), select, textarea')) return;
+      if (e.key === ' ' && e.target.closest('button, a')) { wakeControls(); return; }
+      if (e.target.type === 'range' && e.key.startsWith('Arrow')) { wakeControls(); return; }
+      if (e.key === ' ' || e.key === 'k') togglePlay();
+      else if (e.key === 'ArrowLeft') vid.currentTime -= 5;
+      else if (e.key === 'ArrowRight') vid.currentTime += 5;
+      else if (e.key === 'm') vid.muted = !vid.muted;
+      else if (e.key === 'c') cycleSubs();
+      else if (e.key === 'f') toggleFull(false);
+      else if (e.key === 'Escape' && document.querySelector('#player-slot.cover')) exitFull();
+      else { if (e.key === 'Tab') wakeControls(); return; }
+      e.preventDefault();
+      wakeControls();
+    });
+
+    function initControls(vid) {
+      const seek = document.getElementById('seek'), vol = document.getElementById('vol');
+      const paint = (el, v) => { el.value = v; el.style.setProperty('--pos', `${v / el.max * 100}%`); };
+      const syncTime = () => {
+        paint(seek, vid.duration ? vid.currentTime / vid.duration * 1000 : 0);
+        document.getElementById('ctl-time').textContent = `${fmtTime(vid.currentTime)} / ${fmtTime(vid.duration)}`;
+      };
+      const syncPlay = () => {
+        if (getVid() !== vid) return; // the last word of the episode before
+        setCtl('play-btn', vid.paused ? 'play' : 'pause', vid.paused ? 'Play (space)' : 'Pause (space)');
+        wakeControls();
+      };
+      const syncVol = () => {
+        const silent = vid.muted || !vid.volume;
+        setCtl('mute-btn', silent ? 'muted' : 'volume', silent ? 'Unmute (m)' : 'Mute (m)');
+        paint(vol, silent ? 0 : vid.volume);
+      };
+      ['timeupdate', 'seeking', 'durationchange'].forEach(ev => vid.addEventListener(ev, syncTime));
+      ['play', 'pause', 'ended'].forEach(ev => vid.addEventListener(ev, syncPlay));
+      vid.addEventListener('volumechange', syncVol);
+      seek.oninput = () => { if (vid.duration) vid.currentTime = seek.value / 1000 * vid.duration; wakeControls(); };
+      vol.oninput = () => { vid.volume = +vol.value; vid.muted = false; wakeControls(); };
+      setCtl('pip-btn', 'pip', 'Picture in picture');
+      if (!document.pictureInPictureEnabled) document.getElementById('pip-btn').remove();
+      const syncRate = () => { document.getElementById('rate-btn').textContent = `${vid.playbackRate}x`; };
+      vid.addEventListener('ratechange', syncRate);
+      syncTime(); syncPlay(); syncVol(); syncRate(); syncFull();
+    }
+
+    // Subtitles are drawn by the page, not by the browser, so they stay above the controls.
+    const langName = l => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(l); } catch (_e) { return l; } };
+    let subLangs = [];
+    const wantedLang = () => {
+      const kept = localStorage.getItem('subs') ?? 'en';
+      return kept === 'off' || subLangs.includes(kept) ? kept : subLangs.includes('en') ? 'en' : subLangs[0] || 'off';
+    };
+    async function initSubs(vid, id) {
+      subLangs = [];
+      document.getElementById('subs-btn').style.display = 'none';
+      const { langs } = await api('/api/subs/' + id).catch(() => ({ langs: [] }));
+      if (getVid() !== vid) return;
+      subLangs = langs;
+      if (!langs.length) return;
+      document.getElementById('subs-btn').style.display = '';
+      // The browser has to draw them where our layer cannot be seen.
+      const native = on => { vid.nativeSubs = on; for (const t of vid.textTracks) if (t.mode !== 'disabled') t.mode = on ? 'showing' : 'hidden'; };
+      vid.addEventListener('webkitbeginfullscreen', () => native(true));
+      vid.addEventListener('webkitendfullscreen', () => native(false));
+      setSubs(wantedLang());
+    }
+    function setSubs(lang) {
+      const vid = getVid(), layer = document.getElementById('subs');
+      vid.querySelectorAll('track').forEach(t => { t.track.mode = 'disabled'; t.remove(); });
+      layer.replaceChildren();
+      const label = lang === 'off' ? 'Subtitles: off (c)' : `Subtitles: ${langName(lang)} (c)`;
+      setCtl('subs-btn', 'captions', label);
+      document.getElementById('subs-btn').style.opacity = lang === 'off' ? .5 : 1;
+      nowPlaying.subs = lang === 'off' ? 'Off' : langName(lang);
+      reportRemote();
+      if (lang === 'off') return;
+      const el = document.createElement('track');
+      el.kind = 'subtitles'; el.srclang = lang; el.label = langName(lang);
+      el.src = `/sub/${vid.dataset.ep}/${lang}`;
+      vid.appendChild(el);
+      el.track.mode = vid.nativeSubs ? 'showing' : 'hidden';
+      el.track.oncuechange = () => {
+        if (getVid() !== vid) return;
+        layer.replaceChildren(...[...(el.track.activeCues || [])].flatMap(c => [c.getCueAsHTML(), document.createElement('br')]));
+      };
+    }
+    function cycleSubs() {
+      if (!subLangs.length) return;
+      const all = [...subLangs, 'off'];
+      const lang = all[(all.indexOf(wantedLang()) + 1) % all.length];
+      localStorage.setItem('subs', lang);
+      setSubs(lang);
+      toast(lang === 'off' ? 'Subtitles off' : `Subtitles: ${langName(lang)}`);
+    }
+
+    function playEp(id) {
+      cancelNextEp();
+      const eps = current.episodes, ep = findEp(id);
+      const after = eps[eps.indexOf(ep) + 1];
+      const nextButton = after ? `<button class="btn btn-sm" onclick="playNext(${after.id})">Next Ep ${after.number} →</button>` : '';
+      const slot = document.getElementById('player-slot');
+      const before = getVid(); // the next episode keeps the volume and the speed
+      nowPlaying = { id: current.drama.id, title: current.drama.title, epId: id, ep: ep.number, subs: '', blocked: false };
+      slot.innerHTML = `
+        <div class="player-box" id="player-box" onpointermove="if(event.pointerType!=='touch')wakeControls()" onpointerleave="if(event.pointerType!=='touch')hideControls()">
+          <div class="player-head">
+            <span>Playing: ${esc(current.drama.title)} — ${epName(ep.number)}</span>
+            <div style="display:flex;gap:8px;align-items:center">
+              ${nextButton}
+              <button class="btn btn-sm btn-ghost" onclick="closePlayer()">Close</button>
+            </div>
+          </div>
+          <div class="video-wrap" id="video-wrap">
+            <video id="vid-el" data-ep="${id}" autoplay playsinline src="/video/${id}" onpointerdown="videoDown()" onclick="videoClick(event)" ondblclick="toggleFull(false)"></video>
+            <div class="subs" id="subs"></div>
+            <div class="controls" onclick="wakeControls()">
+              <input type="range" id="seek" min="0" max="1000" step="any" value="0" aria-label="Seek" />
+              <div class="ctl-row">
+                <button class="ctl" id="play-btn" onclick="togglePlay()"></button>
+                <button class="ctl" id="mute-btn" onclick="getVid().muted=!getVid().muted"></button>
+                <input type="range" id="vol" min="0" max="1" step="any" value="1" aria-label="Volume" />
+                <span class="ctl-time" id="ctl-time"></span>
+                <button class="ctl" id="subs-btn" onclick="cycleSubs()"></button>
+                <button class="ctl ctl-rate" id="rate-btn" title="Playback speed" onclick="cycleRate()">1x</button>
+                <button class="ctl ctl-pip" id="pip-btn" onclick="togglePip()"></button>
+                <button class="ctl" id="full-btn" onclick="toggleFull(false)"></button>
+                <button class="ctl ctl-fill" id="fill-btn" onclick="toggleFull(true)"></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      const vid = getVid();
+      if (before) {
+        vid.volume = before.volume;
+        vid.muted = before.muted;
+        vid.defaultPlaybackRate = vid.playbackRate = before.playbackRate;
+      }
+      initControls(vid);
+      ['play', 'pause', 'ended', 'seeked', 'durationchange', 'volumechange', 'ratechange', 'error'].forEach(ev => vid.addEventListener(ev, reportRemote));
+      vid.addEventListener('playing', () => { if (nowPlaying) nowPlaying.blocked = false; reportRemote(); });
+      reportRemote();
+      initSubs(vid, id);
+      vid.addEventListener('error', () => { if (getVid() === vid) toast('This video cannot be played'); });
+      if (after) vid.addEventListener('ended', () => { if (getVid() === vid && isDone(findEp(after.id))) countDown(after); });
+      slot.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function playNext(id) {
+      if (isDone(findEp(id))) playEp(id);
+      else toast(`${epName(findEp(id).number)} is not downloaded yet`);
+    }
+    function countDown(ep) {
+      cancelNextEp();
+      let sec = 5;
+      const ov = document.createElement('div');
+      ov.id = 'next-overlay';
+      ov.className = 'next-overlay';
+      ov.innerHTML = `
+        <span style="font-size:13px;font-weight:600">Next: Ep ${ep.number} in <span id="next-sec">${sec}</span>s</span>
+        <button class="btn btn-sm" onclick="playEp(${ep.id})">Play Now</button>
+        <button class="btn btn-sm btn-ghost" onclick="cancelNextEp()">Cancel</button>
+      `;
+      document.getElementById('player-box').appendChild(ov);
+      nextEpTimer = setInterval(() => {
+        sec--;
+        const el = document.getElementById('next-sec');
+        if (!el) return cancelNextEp();
+        el.textContent = sec;
+        if (sec <= 0) playEp(ep.id);
+      }, 1000);
+    }
+
+    // Remote control: a phone with the fkorea app scans the code and controls this page
+    // (src/remote.rs). The page listens only after the button was pressed.
+    let remote = null; // { source, code, key, phones }
+    const remoteBox = document.getElementById('remote-box');
+
+    function openRemote() {
+      if (!remote) startRemote();
+      showRemote();
+      remoteBox.showModal();
+    }
+    // Closed without a phone: nothing to listen for.
+    function remoteBoxClosed() { if (remote && !remote.used) stopRemote(); }
+
+    function startRemote() {
+      const kept = JSON.parse(sessionStorage.getItem('remote') || 'null');
+      const r = remote = { code: kept?.code || '', key: kept?.key || '', phones: [], used: !!kept?.used };
+      connectRemote(r);
+    }
+    function connectRemote(r) {
+      if (remote !== r) return;
+      r.source = new EventSource(`/api/remote/screen?code=${r.code}&key=${r.key}`);
+      const on = (name, fn) => r.source.addEventListener(name, e => { if (remote === r) fn(JSON.parse(e.data)); });
+      // The browser would connect again by itself, but with the first address: without the code.
+      r.source.onerror = () => { r.source.close(); setTimeout(() => connectRemote(r), 2000); };
+      on('hello', d => { r.code = d.code; r.key = d.key; keepRemote(); showRemote(); reportRemote(); });
+      on('phones', names => {
+        const more = names.length > r.phones.length;
+        r.phones = names;
+        if (more) {
+          r.used = true;
+          keepRemote();
+          if (remoteBox.open) remoteBox.close();
+          toast(`${names.join(', ')} connected`);
+        }
+        showRemote();
+      });
+      on('command', c => obeyRemote(c));
+      // This tab was copied and the copy has the code now: go on without a remote.
+      on('replaced', () => { r.source.close(); remote = null; sessionStorage.removeItem('remote'); if (remoteBox.open) remoteBox.close(); showRemote(); });
+    }
+    function keepRemote() { sessionStorage.setItem('remote', JSON.stringify({ code: remote.code, key: remote.key, used: remote.used })); }
+    function stopRemote() {
+      const r = remote;
+      remote = null;
+      sessionStorage.removeItem('remote');
+      if (r) {
+        r.source.close();
+        if (r.code) postRemote({ code: r.code, key: r.key, bye: true }).catch(() => {});
+      }
+      if (remoteBox.open) remoteBox.close();
+      showRemote();
+    }
+    function postRemote(body) {
+      return fetch('/api/remote/screen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    }
+
+    function showRemote() {
+      const phones = remote?.phones || [];
+      document.getElementById('nav-remote').classList.toggle('remote-on', phones.length > 0);
+      if (!remote) return;
+      document.getElementById('remote-code').textContent = remote.code ? `${remote.code.slice(0, 3)} ${remote.code.slice(3)}` : '······';
+      document.getElementById('remote-qr').innerHTML = remote.code ? qrSvg('fkorea://remote/' + remote.code) : '';
+      document.getElementById('remote-phones').textContent = phones.length ? 'Connected: ' + phones.join(', ') : 'Waiting for a phone…';
+      document.getElementById('remote-off').style.display = remote.used ? '' : 'none';
+    }
+
+    // One report at a time, so an old one never arrives after a new one.
+    let reporting = false, reportAgain = false;
+    async function reportRemote() {
+      if (!remote?.code) return;
+      if (reporting) { reportAgain = true; return; }
+      reporting = true;
+      do {
+        reportAgain = false;
+        await new Promise(done => setTimeout(done, 60)); // events come in groups
+        if (!remote?.code) break;
+        try { await postRemote({ code: remote.code, key: remote.key, state: remoteState() }); } catch (_e) {}
+      } while (reportAgain);
+      reporting = false;
+    }
+    setInterval(() => { const vid = getVid(); if (vid && !vid.paused) reportRemote(); }, 5000);
+
+    // A neighbour of the playing episode, if it can be played.
+    function neighbour(step) {
+      const i = current?.episodes.findIndex(e => e.id === nowPlaying?.epId) ?? -1;
+      const ep = i < 0 ? null : current.episodes[i + step];
+      return isDone(ep) ? ep : null;
+    }
+    function remoteState() {
+      const vid = getVid(), p = nowPlaying;
+      if (!p || !vid) return { id: 0 };
+      return {
+        id: p.id, title: p.title, cover: '/cover/' + p.id, ep: p.ep, epId: p.epId, prev: !!neighbour(-1), next: !!neighbour(1),
+        subs: p.subs, blocked: p.blocked, failed: !!vid.error,
+        playing: !vid.paused && !vid.ended, time: vid.currentTime || 0, length: isFinite(vid.duration) ? vid.duration : 0,
+        rate: vid.playbackRate, volume: vid.volume, muted: vid.muted, full: isFull(),
+      };
+    }
+
+    // Leaving the drama's page takes the player with it.
+    new MutationObserver(() => {
+      if (nowPlaying && !getVid()) { nowPlaying = null; reportRemote(); }
+    }).observe(app, { childList: true });
+
+    async function obeyRemote(c) {
+      if (c.do === 'open') return openFromRemote(c.id, c.ep);
+      const vid = getVid();
+      if (!vid || !nowPlaying) return reportRemote();
+      const limit = t => Math.max(0, Math.min(t, vid.duration || 0));
+      if (c.do === 'toggle') {
+        cancelNextEp();
+        if (vid.paused) startFromRemote(); else vid.pause();
+      } else if (c.do === 'seek') { cancelNextEp(); vid.currentTime = limit(c.value); }
+      else if (c.do === 'jump') { cancelNextEp(); vid.currentTime = limit(vid.currentTime + c.value); }
+      else if (c.do === 'prev' || c.do === 'next') {
+        const ep = neighbour(c.do === 'next' ? 1 : -1);
+        if (ep) { playEp(ep.id); startFromRemote(); }
+      } else if (c.do === 'subs') cycleSubs();
+      else if (c.do === 'volume') { vid.volume = Math.max(0, Math.min(1, c.value)); vid.muted = false; }
+      else if (c.do === 'mute') vid.muted = !vid.muted;
+      else if (c.do === 'rate') cycleRate();
+      else if (c.do === 'full') fullFromRemote(!isFull());
+      else if (c.do === 'close') return closePlayer();
+      wakeControls();
+      reportRemote();
+    }
+
+    function startFromRemote() {
+      const p = nowPlaying;
+      getVid().play().catch(e => {
+        // A page nobody clicked on since it was loaded may not play sound.
+        if (e.name !== 'NotAllowedError' || nowPlaying !== p) return;
+        p.blocked = true;
+        toast('Click anywhere on this page to let the remote play');
+        document.addEventListener('click', () => { if (nowPlaying === p && p.blocked) getVid()?.play().catch(() => {}); }, { once: true });
+        reportRemote();
+      });
+    }
+
+    async function fullFromRemote(on) {
+      if (!on) return exitFull();
+      const slot = document.getElementById('player-slot');
+      try { await slot.requestFullscreen(); } catch (_e) { slot.classList.add('cover'); syncFull(); }
+    }
+
+    let opening = 0;
+    async function openFromRemote(id, epId) {
+      const turn = ++opening, full = isFull();
+      if (current?.drama.id !== id || !document.getElementById('player-slot')) await nav('/drama/' + id);
+      else await reloadDrama().catch(() => {}); // the episode may be new
+      if (turn !== opening) return;
+      if (current?.drama.id !== id || !isDone(findEp(epId))) {
+        toast('This episode is not downloaded');
+        return reportRemote();
+      }
+      playEp(epId);
+      startFromRemote();
+      if (full && !isFull()) fullFromRemote(true);
+    }
+
+    // A QR code of version 2, level M (25 x 25, at most 26 letters), which is all the remote needs.
+    function qrSvg(text) {
+      const N = 25, bytes = new TextEncoder().encode(text);
+      if (bytes.length > 26) throw new Error('too long for this QR code');
+      let bits = '0100' + bytes.length.toString(2).padStart(8, '0') + [...bytes].map(b => b.toString(2).padStart(8, '0')).join('') + '0000';
+      bits = bits.slice(0, 224).padEnd(Math.ceil(Math.min(bits.length, 224) / 8) * 8, '0');
+      const words = bits.match(/.{8}/g).map(b => parseInt(b, 2));
+      for (let pad = 0xEC; words.length < 28; pad ^= 0xEC ^ 0x11) words.push(pad);
+      // Reed-Solomon: 16 correction bytes
+      const mul = (a, b) => { let r = 0; for (; b; b >>= 1) { if (b & 1) r ^= a; a = a << 1 ^ (a & 128 ? 0x11D : 0); } return r; };
+      let gen = [1];
+      for (let i = 0, root = 1; i < 16; i++, root = mul(root, 2)) {
+        const g = [...gen, 0];
+        gen.forEach((c, j) => { g[j + 1] ^= mul(c, root); });
+        gen = g;
+      }
+      const rest = [...words, ...Array(16).fill(0)];
+      for (let i = 0; i < 28; i++) { const f = rest[i]; gen.forEach((c, j) => { rest[i + j] ^= mul(c, f); }); }
+      const all = [...words, ...rest.slice(28)].map(b => b.toString(2).padStart(8, '0')).join('') + '0000000';
+
+      const dark = Array.from({ length: N }, () => Array(N).fill(0)), fixed = Array.from({ length: N }, () => Array(N).fill(false));
+      const set = (x, y, v) => { if (x >= 0 && y >= 0 && x < N && y < N) { dark[y][x] = +v; fixed[y][x] = true; } };
+      for (let i = 0; i < N; i++) { set(i, 6, i % 2 === 0); set(6, i, i % 2 === 0); }
+      const square = (cx, cy, size, ring) => { // rings around a middle; `ring` is the light one
+        for (let y = -size; y <= size; y++) for (let x = -size; x <= size; x++) { const d = Math.max(Math.abs(x), Math.abs(y)); set(cx + x, cy + y, d !== ring && d !== 4); }
+      };
+      square(3, 3, 4, 2); square(N - 4, 3, 4, 2); square(3, N - 4, 4, 2); square(18, 18, 2, 1);
+      // Format: level M (00) with mask 0, and its fixed correction bits: 101010000010010
+      const format = 0b101010000010010;
+      for (let i = 0; i < 15; i++) {
+        const bit = format >> i & 1;
+        if (i < 6) set(8, i, bit); else if (i < 8) set(8, i + 1, bit); else if (i === 8) set(7, 8, bit); else set(14 - i, 8, bit);
+        if (i < 8) set(N - 1 - i, 8, bit); else set(8, N - 15 + i, bit);
+      }
+      set(8, N - 8, 1);
+      let n = 0;
+      for (let right = N - 1, up = true; right > 0; right -= 2, up = !up) {
+        if (right === 6) right--;
+        for (let i = 0; i < N; i++) for (const x of [right, right - 1]) {
+          const y = up ? N - 1 - i : i;
+          if (!fixed[y][x]) dark[y][x] = +all[n++] ^ +((x + y) % 2 === 0);
+        }
+      }
+      const path = dark.flatMap((row, y) => row.map((v, x) => v ? `M${x} ${y}h1v1h-1z` : '')).join('');
+      return `<svg viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="QR code"><path d="${path}"/></svg>`;
+    }
+
+    async function renderDownloadsPage(here) {
+      const cfg = await api('/api/settings');
+      if (!here()) return;
+      const limits = { 512: '500 KB/s', 1024: '1 MB/s (Default)', 2048: '2 MB/s', 5120: '5 MB/s', 0: 'Unlimited' };
+      app.innerHTML = `
+        <div class="section-title"><span>Speed Limit & Auto-DL Settings</span></div>
+        <div class="panel">
+          <label style="font-size:13px">Speed Limit:
+            <select id="rate-sel" onchange="saveSettings()">
+              ${[512, 1024, 2048, 5120, 0].map(k => `<option value="${k}" ${cfg.limitKb === k ? 'selected' : ''}>${limits[k]}</option>`).join('')}
+            </select>
+          </label>
+          <label style="font-size:13px;display:flex;align-items:center;gap:6px">
+            <input type="checkbox" id="autodl-chk" ${cfg.auto ? 'checked' : ''} onchange="saveSettings()" />
+            Auto-download the newest 5 episodes of ongoing dramas in the list, every 30 mins
+          </label>
+        </div>
+        <div class="section-title"><span>Active & Queued Downloads</span></div>
+        <div id="dl-list-box"></div>
+        <div class="section-title"><span>Download History</span></div>
+        <div id="dl-history-box"></div>
+      `;
+      await updateDownloads();
+      poll(updateDownloads);
+    }
+    async function updateDownloads() {
+      const mine = visit, dl = await api('/api/downloads');
+      if (mine !== visit) return;
+      const name = j => `<a class="ep-num" href="/drama/${j.dramaId}" onclick="spaLink(event)">${esc(j.title)} — Ep ${j.number}</a>`;
+      setHtml(document.getElementById('dl-list-box'), dl.waiting.length ? '<div class="ep-list">' + dl.waiting.map(j => `
+        <div class="ep-row">
+          <div class="ep-left">${name(j)} ${statusPill(j)}</div>
+          <div class="ep-actions">${progressBar(j)} ${cancelButton(j, `${j.title} episode ${j.number}`)}</div>
+        </div>
+      `).join('') + '</div>' : '<p class="note">No active or queued downloads.</p>');
+      setHtml(document.getElementById('dl-history-box'), dl.history.length ? '<div class="ep-list">' + dl.history.map(j => `
+        <div class="ep-row">
+          <div class="ep-left">
+            ${name(j)}
+            <span class="pill ${j.auto ? 'pill-blue' : 'pill-muted'}">${j.auto ? 'Auto' : 'Manual'}</span>
+            ${statusPill(j)}
+          </div>
+          <span style="font-size:11px;color:var(--muted)">${new Date(j.finishedAt * 1000).toLocaleString()}</span>
+        </div>
+      `).join('') + '</div>' : '<p class="note">No download history yet.</p>');
+    }
+    const saveSettings = () => attempt(() => api('/api/settings', {
+      limitKb: +document.getElementById('rate-sel').value, auto: document.getElementById('autodl-chk').checked,
+    }));
+
+    async function refreshDisk() {
+      try {
+        const d = await api('/api/disk');
+        const pct = Math.max(0, Math.min(100, d.freePercent || 0));
+        const txt = document.getElementById('disk-pct');
+        const ring = document.getElementById('disk-ring');
+        if (txt && ring) {
+          const col = pct < 10 ? 'var(--red)' : pct < 30 ? 'var(--amber)' : 'var(--accent)';
+          ring.style.borderColor = col;
+          txt.textContent = pct + '%';
+          const freeGB = (d.freeBytes / (1024 ** 3)).toFixed(1);
+          const totGB = (d.totalBytes / (1024 ** 3)).toFixed(1);
+          const tip = document.getElementById('disk-tip');
+          if (tip) tip.textContent = `${freeGB} / ${totGB} GB`;
+        }
+      } catch (_e) {}
+    }
+
+    refreshDisk();
+    setInterval(refreshDisk, 30000);
+    if (sessionStorage.getItem('remote')) startRemote(); // the page was reloaded
+    renderRoute();
+  </script>
+</body>
+</html>

@@ -48,6 +48,22 @@ again, so a download may show "Finding the video…" for up to a minute.
 
 fanime can also skip the intro; fkorea cannot, because nobody lists those times for dramas.
 
+## On mf-asus
+
+It runs there as a user service on port 3007, open to the home network:
+<http://192.168.0.42:3007>. Push to `main`, then run:
+
+```sh
+ssh mf@192.168.0.42 '~/fkorea/deploy.sh'
+```
+
+It pulls the latest commit, builds it there and restarts the service. If the new build does
+not answer, it puts the previous one back. `~/fkorea` is only the code. The database and the
+episodes are in `~/.local/share/fkorea`. ffmpeg is not installed on that machine, so fkorea
+has its own copy in `~/.local/lib/fkorea/`.
+
+Logs: `journalctl --user -u fkorea -n 50`
+
 ## Command line
 
 ```sh
@@ -68,6 +84,7 @@ fkorea serve
 | `src/subs.rs` | Subtitles, from SRT to WebVTT |
 | `src/store.rs` | The SQLite database `fkorea.db` |
 | `src/kisskh.rs` | The kisskh API |
+| `deploy.sh`, `fkorea.service` | Build and run it on mf-asus |
 | `index.html`, `logo.svg` | The web page, built into the program |
 
 `cargo test` runs the tests. They do not need the internet.

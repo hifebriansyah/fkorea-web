@@ -1,0 +1,17 @@
+[Unit]
+Description=fkorea, Korean dramas on the home network
+After=network-online.target
+
+[Service]
+Type=simple
+Environment=FKOREA_ADDR=0.0.0.0:3007
+# ffmpeg is not installed on the machine: fkorea has its own copy there.
+Environment=PATH=%h/.local/lib/fkorea:/usr/local/bin:/usr/bin:/bin
+# One block of memory for all threads, to keep less RAM.
+Environment=MALLOC_ARENA_MAX=1
+ExecStart=%h/.local/bin/fkorea serve
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

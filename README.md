@@ -50,8 +50,9 @@ fanime can also skip the intro; fkorea cannot, because nobody lists those times 
 
 ## On mf-asus
 
-It runs there as a user service on port 3007, open to the home network:
-<http://192.168.0.42:3007>. Push to `main`, then run:
+It runs there as a user service, open to the home network: <https://fkorea.mf.situs.id>
+(Caddy, see `~/caddy/Caddyfile` there) or <http://192.168.0.42:3007>. The names work only at
+home. Push to `main`, then run:
 
 ```sh
 ssh mf@192.168.0.42 '~/fkorea/deploy.sh'

@@ -3,6 +3,7 @@
 use crate::{
     download::{self, Progress},
     kisskh::{Client, Order},
+    live::Live,
     remote,
     store::{Job, Store},
     subs,
@@ -10,7 +11,7 @@ use crate::{
 use axum::{
     Json, Router,
     extract::{Path, Query, Request, State},
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     response::{Html, IntoResponse, Response},
     routing::{delete, get, post},
 };
@@ -31,6 +32,8 @@ const DEFAULT_ADDR: &str = "127.0.0.1:3007";
 const DETAIL_SECONDS: i64 = 10 * 60;
 const AUTO_EVERY: Duration = Duration::from_secs(30 * 60);
 const AUTO_NEWEST: usize = 5;
+/// How long the unfinished file of an episode somebody watched stays open after the last look.
+const KEEP_LIVE_SECONDS: i64 = 60 * 60;
 const DEFAULT_LIMIT_KB: u64 = 1024;
 const MAX_COVER_BYTES: usize = 15 * 1024 * 1024;
 
@@ -40,11 +43,19 @@ struct Active {
     cancel: Arc<Notify>,
 }
 
+impl Active {
+    fn live(&self) -> Option<Arc<Live>> {
+        self.progress.live.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+}
+
 struct App {
     client: Client,
     store: Store,
     data: PathBuf,
     active: Mutex<Option<Active>>,
+    /// Complete now, but watched from the unfinished file.
+    kept: Mutex<HashMap<u64, Arc<Live>>>,
     wake: Notify,
 }
 
@@ -82,6 +93,18 @@ impl App {
         self.active.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    fn kept(&self) -> MutexGuard<'_, HashMap<u64, Arc<Live>>> {
+        self.kept.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The unfinished file of an episode, to play it from.
+    fn live(&self, ep_id: u64) -> Option<Arc<Live>> {
+        let active = self.active().as_ref().filter(|a| a.ep_id == ep_id).and_then(Active::live);
+        let live = active.or_else(|| self.kept().get(&ep_id).cloned())?;
+        live.used.store(now(), Relaxed);
+        Some(live)
+    }
+
     fn video(&self, job: &Job) -> PathBuf {
         self.data.join("downloads").join(job.drama_id.to_string()).join(format!("{}.mp4", job.ep_id))
     }
@@ -100,6 +123,11 @@ impl App {
             out["done"] = a.progress.done.load(Relaxed).into();
             out["total"] = a.progress.total.load(Relaxed).into();
             out["speed"] = a.progress.speed.load(Relaxed).into();
+            // The address to play it from already.
+            if let Some(live) = a.live().filter(|l| l.ready(a.progress.done.load(Relaxed))) {
+                let id = job.ep_id;
+                out["play"] = if live.is_hls() { format!("/live/{id}/index.m3u8") } else { format!("/video/{id}") }.into();
+            }
         }
         out
     }
@@ -251,7 +279,29 @@ fn done_job(app: &App, ep_id: u64) -> Result<Job, Failure> {
     app.store.job(ep_id)?.filter(|j| j.state == "done").ok_or_else(not_found)
 }
 
-async fn video(State(app): Shared, Path(ep_id): Path<u64>, req: Request) -> Result<Response, Failure> {
+/// The job of an episode that can be played: complete, or on its way.
+fn playable_job(app: &App, ep_id: u64) -> Result<Job, Failure> {
+    match app.live(ep_id) {
+        Some(_) => app.store.job(ep_id)?.ok_or_else(not_found),
+        None => done_job(app, ep_id),
+    }
+}
+
+/// `index.m3u8` and its pieces `0.ts`, `1.ts` ...
+async fn live(State(app): Shared, Path((ep_id, name)): Path<(u64, String)>) -> Result<Response, Failure> {
+    let live = app.live(ep_id).filter(|l| l.is_hls()).ok_or_else(not_found)?;
+    if name == "index.m3u8" {
+        let kind = [(header::CONTENT_TYPE, "application/vnd.apple.mpegurl"), (header::CACHE_CONTROL, "no-store")];
+        return Ok((kind, live.playlist()).into_response());
+    }
+    let piece = name.strip_suffix(".ts").and_then(|n| n.parse().ok());
+    piece.and_then(|i| live.piece(i)).ok_or_else(not_found)
+}
+
+async fn video(State(app): Shared, Path(ep_id): Path<u64>, headers: HeaderMap, req: Request) -> Result<Response, Failure> {
+    if let Some(live) = app.live(ep_id).filter(|l| !l.is_hls()) {
+        return Ok(live.video(&headers));
+    }
     let job = done_job(&app, ep_id)?;
     match ServeFile::new(app.video(&job)).oneshot(req).await {
         Ok(r) => Ok(r.into_response()),
@@ -260,10 +310,10 @@ async fn video(State(app): Shared, Path(ep_id): Path<u64>, req: Request) -> Resu
 }
 
 async fn subtitles(State(app): Shared, Path(ep_id): Path<u64>) -> Answer {
-    let video = app.video(&done_job(&app, ep_id)?);
+    let video = app.video(&playable_job(&app, ep_id)?);
     let mut langs = subs::saved(&video).await;
     if langs.is_empty() {
-        // The episode may have been downloaded before it had subtitles.
+        // It may still be on its way, or was downloaded before it had subtitles.
         let _ = subs::save(&app.client, ep_id, &video).await;
         langs = subs::saved(&video).await;
     }
@@ -274,7 +324,7 @@ async fn subtitle(State(app): Shared, Path((ep_id, lang)): Path<(u64, String)>) 
     if !subs::valid_lang(&lang) {
         return Err(not_found());
     }
-    let video = app.video(&done_job(&app, ep_id)?);
+    let video = app.video(&playable_job(&app, ep_id)?);
     let vtt = fs::read(subs::file(&video, &lang)).await.map_err(|_| not_found())?;
     Ok(([(header::CONTENT_TYPE, "text/vtt; charset=utf-8")], vtt).into_response())
 }
@@ -341,6 +391,10 @@ async fn work(app: Arc<App>) {
             r = download::episode(&app.client, job.ep_id, &video, &progress, false) => Some(r),
             _ = cancel.notified() => None,
         };
+        let live = progress.live.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        if let Some(live) = &live {
+            live.finish();
+        }
         let (state, error) = match &result {
             Some(Ok(())) => {
                 if let Err(e) = subs::save(&app.client, job.ep_id, &video).await {
@@ -351,16 +405,31 @@ async fn work(app: Arc<App>) {
             Some(Err(e)) => ("error", e.as_str()),
             None => {
                 download::clean(&video).await;
+                for lang in subs::saved(&video).await {
+                    let _ = fs::remove_file(subs::file(&video, &lang)).await;
+                }
                 ("cancelled", "")
             }
         };
         let size = fs::metadata(&video).await.map_or(0, |m| m.len());
+        if let Some(live) = live.filter(|l| state == "done" && l.is_hls() && l.used.load(Relaxed) > 0) {
+            app.kept().insert(job.ep_id, live.clone());
+            tokio::spawn(forget_later(app.clone(), job.ep_id, live));
+        }
         let mut active = app.active();
         if let Err(e) = app.store.finish(job.ep_id, state, error, size, now()) {
             eprintln!("Cannot save the download: {e}");
         }
         *active = None;
     }
+}
+
+/// Closes the unfinished file when nobody watches it any more. That also frees its disk space.
+async fn forget_later(app: Arc<App>, ep_id: u64, live: Arc<Live>) {
+    while now() - live.used.load(Relaxed) < KEEP_LIVE_SECONDS {
+        tokio::time::sleep(Duration::from_secs(60)).await;
+    }
+    app.kept().remove(&ep_id);
 }
 
 /// Queues new episodes of the titles in the list that are still running.
@@ -394,6 +463,11 @@ async fn page() -> Html<&'static str> {
     Html(include_str!("../index.html"))
 }
 
+/// https://github.com/video-dev/hls.js, for browsers that cannot play a playlist.
+async fn hls_js() -> Response {
+    ([(header::CONTENT_TYPE, "text/javascript"), (header::CACHE_CONTROL, "max-age=86400")], include_str!("../vendor/hls.light.min.js")).into_response()
+}
+
 async fn logo() -> Response {
     ([(header::CONTENT_TYPE, "image/svg+xml")], include_str!("../logo.svg")).into_response()
 }
@@ -411,6 +485,7 @@ pub async fn serve() -> Result<(), String> {
         store: Store::open(&data.join("fkorea.db")).map_err(|e| e.to_string())?,
         data,
         active: Mutex::new(None),
+        kept: Mutex::default(),
         wake: Notify::new(),
     });
     tokio::spawn(work(app.clone()));
@@ -423,7 +498,9 @@ pub async fn serve() -> Result<(), String> {
         .route("/drama/{id}", get(page))
         .route("/logo.svg", get(logo))
         .route("/cover/{id}", get(cover))
+        .route("/hls.js", get(hls_js))
         .route("/video/{ep}", get(video))
+        .route("/live/{ep}/{name}", get(live))
         .route("/sub/{ep}/{lang}", get(subtitle))
         .route("/api/lists", get(lists))
         .route("/api/list", post(change_list))

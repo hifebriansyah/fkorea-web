@@ -32,6 +32,8 @@ Then open <http://127.0.0.1:3007>. It needs `ffmpeg`.
 - Every 30 minutes it queues the newest 5 episodes of ongoing titles in the list, once
   they have subtitles. It leaves failed and cancelled episodes alone. Turn it off on
   the downloads page.
+- Plays an episode while it is still downloading, with subtitles. You can jump as far as
+  the downloaded part goes; when the player catches up, it waits for more.
 - Saves all subtitle languages with the episode. Press the subtitle button (or `c`) to
   change the language or turn them off. An episode without subtitles asks for them
   again when you play it. Encrypted subtitle files are skipped.
@@ -82,10 +84,12 @@ fkorea serve
 | `src/server.rs` | Web server, API, download queue and automatic downloads |
 | `src/remote.rs` | The connection between the web page and the phones |
 | `src/download.rs` | Downloads one episode, goes on where it stopped, makes the MP4 |
+| `src/live.rs` | Sends an episode that is still downloading: a growing MP4, or the pieces of an HLS video |
 | `src/subs.rs` | Subtitles, from SRT to WebVTT |
 | `src/store.rs` | The SQLite database `fkorea.db` |
 | `src/kisskh.rs` | The kisskh API |
 | `deploy.sh`, `fkorea.service` | Build and run it on mf-asus |
 | `index.html`, `logo.svg` | The web page, built into the program |
+| `vendor/` | [hls.js](https://github.com/video-dev/hls.js) (Apache License 2.0), plays the pieces in the browser |
 
 `cargo test` runs the tests. They do not need the internet.

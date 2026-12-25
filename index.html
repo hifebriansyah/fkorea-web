@@ -183,11 +183,12 @@
     }
     .ctl:hover { background: rgba(255,255,255,.18); }
     .ctl svg { width: 20px; height: 20px; display: block; }
-    .ctl-rate { width: auto; border-radius: 18px; }
+    .ctl-text { width: auto; border-radius: 18px; white-space: nowrap; }
+    .ctl:disabled { opacity: .5; background: none; cursor: default; }
     .ctl-time { font-size: 12px; color: #fff; margin: 0 auto 0 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .controls input[type=range] {
       -webkit-appearance: none; appearance: none; height: 4px; padding: 0; margin: 0; border: 0; border-radius: 2px; cursor: pointer;
-      background: linear-gradient(to right, var(--accent) var(--pos, 0%), rgba(255,255,255,.3) var(--pos, 0%));
+      background: linear-gradient(to right, var(--accent) var(--pos, 0%), rgba(255,255,255,.3) var(--pos, 0%) var(--here, 100%), rgba(255,255,255,.12) var(--here, 100%));
     }
     .controls input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
     .controls input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
@@ -445,6 +446,7 @@
     const epName = n => `Episode ${n}`;
     const findEp = id => current?.episodes.find(e => e.id === id);
     const isDone = e => e?.job?.state === 'done';
+    const canPlay = e => isDone(e) || !!e?.job?.play; // `play`: still being downloaded, but enough is here
 
     async function renderDramaPage(here) {
       const id = location.pathname.split('/')[2];
@@ -518,8 +520,9 @@
     const cancelButton = (j, name) => `<button class="btn btn-sm btn-ghost" aria-label="Cancel ${esc(name)}" onclick="cancelDownload(${j.epId})">Cancel</button>`;
     function epButton(ep) {
       const state = ep.job?.state, name = epName(ep.number);
-      if (state === 'done') return `<button class="btn btn-sm" aria-label="Play ${name}" onclick="playEp(${ep.id})">▶ Play</button>`;
-      if (state === 'queued' || state === 'downloading') return cancelButton(ep.job, name);
+      const play = canPlay(ep) ? `<button class="btn btn-sm" aria-label="Play ${name}" onclick="playEp(${ep.id})">▶ Play</button>` : '';
+      if (state === 'done') return play;
+      if (state === 'queued' || state === 'downloading') return play + ' ' + cancelButton(ep.job, name);
       return `<button class="btn btn-sm btn-ghost" aria-label="Download ${name}" onclick="queue([${ep.id}])">${state === 'error' ? 'Try Again' : 'Download MP4'}</button>`;
     }
 
@@ -544,7 +547,6 @@
     // Player controls. All buttons live in one bar, so they show and hide together.
     // Icons are Lucide.
     const ICONS = {
-      captions: '<rect width="18" height="14" x="3" y="5" rx="2" ry="2"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/>',
       play: '<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/>',
       pause: '<rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/>',
       volume: '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>',
@@ -626,6 +628,7 @@
     function closePlayer() {
       cancelNextEp();
       exitFull();
+      closeHls();
       document.getElementById('player-slot').innerHTML = '';
       nowPlaying = null;
       reportRemote();
@@ -647,8 +650,8 @@
       if (e.key === ' ' && e.target.closest('button, a')) { wakeControls(); return; }
       if (e.target.type === 'range' && e.key.startsWith('Arrow')) { wakeControls(); return; }
       if (e.key === ' ' || e.key === 'k') togglePlay();
-      else if (e.key === 'ArrowLeft') vid.currentTime -= 5;
-      else if (e.key === 'ArrowRight') vid.currentTime += 5;
+      else if (e.key === 'ArrowLeft') seekTo(vid.currentTime - 5);
+      else if (e.key === 'ArrowRight') seekTo(vid.currentTime + 5);
       else if (e.key === 'm') vid.muted = !vid.muted;
       else if (e.key === 'c') cycleSubs();
       else if (e.key === 'f') toggleFull(false);
@@ -658,11 +661,24 @@
       wakeControls();
     });
 
+    // How much of the playing episode is on the server, from 0 to 1.
+    function partHere() {
+      const j = findEp(nowPlaying?.epId)?.job;
+      return j?.state === 'downloading' && j.total ? Math.min(1, j.done / j.total) : 1;
+    }
+    // While the episode is still being downloaded, only the part that is on the server can be reached.
+    function seekTo(t) {
+      const vid = getVid(), end = vid.duration || 0;
+      const here = partHere() < 1 ? Math.max(vid.currentTime, end * partHere() - 30) : end;
+      vid.currentTime = Math.max(0, Math.min(t, here));
+    }
+
     function initControls(vid) {
       const seek = document.getElementById('seek'), vol = document.getElementById('vol');
       const paint = (el, v) => { el.value = v; el.style.setProperty('--pos', `${v / el.max * 100}%`); };
       const syncTime = () => {
         paint(seek, vid.duration ? vid.currentTime / vid.duration * 1000 : 0);
+        seek.style.setProperty('--here', `${partHere() * 100}%`);
         document.getElementById('ctl-time').textContent = `${fmtTime(vid.currentTime)} / ${fmtTime(vid.duration)}`;
       };
       const syncPlay = () => {
@@ -678,7 +694,7 @@
       ['timeupdate', 'seeking', 'durationchange'].forEach(ev => vid.addEventListener(ev, syncTime));
       ['play', 'pause', 'ended'].forEach(ev => vid.addEventListener(ev, syncPlay));
       vid.addEventListener('volumechange', syncVol);
-      seek.oninput = () => { if (vid.duration) vid.currentTime = seek.value / 1000 * vid.duration; wakeControls(); };
+      seek.oninput = () => { if (vid.duration) { seekTo(seek.value / 1000 * vid.duration); syncTime(); } wakeControls(); };
       vol.oninput = () => { vid.volume = +vol.value; vid.muted = false; wakeControls(); };
       setCtl('pip-btn', 'pip', 'Picture in picture');
       if (!document.pictureInPictureEnabled) document.getElementById('pip-btn').remove();
@@ -696,12 +712,14 @@
     };
     async function initSubs(vid, id) {
       subLangs = [];
-      document.getElementById('subs-btn').style.display = 'none';
+      const btn = document.getElementById('subs-btn');
+      btn.style.display = 'none';
       const { langs } = await api('/api/subs/' + id).catch(() => ({ langs: [] }));
       if (getVid() !== vid) return;
       subLangs = langs;
-      if (!langs.length) return;
-      document.getElementById('subs-btn').style.display = '';
+      btn.style.display = '';
+      btn.disabled = !langs.length;
+      if (!langs.length) { btn.textContent = 'No subtitles'; return; }
       // The browser has to draw them where our layer cannot be seen.
       const native = on => { vid.nativeSubs = on; for (const t of vid.textTracks) if (t.mode !== 'disabled') t.mode = on ? 'showing' : 'hidden'; };
       vid.addEventListener('webkitbeginfullscreen', () => native(true));
@@ -712,9 +730,10 @@
       const vid = getVid(), layer = document.getElementById('subs');
       vid.querySelectorAll('track').forEach(t => { t.track.mode = 'disabled'; t.remove(); });
       layer.replaceChildren();
-      const label = lang === 'off' ? 'Subtitles: off (c)' : `Subtitles: ${langName(lang)} (c)`;
-      setCtl('subs-btn', 'captions', label);
-      document.getElementById('subs-btn').style.opacity = lang === 'off' ? .5 : 1;
+      const btn = document.getElementById('subs-btn');
+      btn.textContent = lang === 'off' ? 'Subtitles off' : langName(lang);
+      btn.title = lang === 'off' ? 'Subtitles: off (c)' : `Subtitles: ${langName(lang)} (c)`;
+      btn.setAttribute('aria-label', btn.title);
       nowPlaying.subs = lang === 'off' ? 'Off' : langName(lang);
       reportRemote();
       if (lang === 'off') return;
@@ -755,7 +774,7 @@
             </div>
           </div>
           <div class="video-wrap" id="video-wrap">
-            <video id="vid-el" data-ep="${id}" autoplay playsinline src="/video/${id}" onpointerdown="videoDown()" onclick="videoClick(event)" ondblclick="toggleFull(false)"></video>
+            <video id="vid-el" data-ep="${id}" autoplay playsinline onpointerdown="videoDown()" onclick="videoClick(event)" ondblclick="toggleFull(false)"></video>
             <div class="subs" id="subs"></div>
             <div class="controls" onclick="wakeControls()">
               <input type="range" id="seek" min="0" max="1000" step="any" value="0" aria-label="Seek" />
@@ -764,8 +783,8 @@
                 <button class="ctl" id="mute-btn" onclick="getVid().muted=!getVid().muted"></button>
                 <input type="range" id="vol" min="0" max="1" step="any" value="1" aria-label="Volume" />
                 <span class="ctl-time" id="ctl-time"></span>
-                <button class="ctl" id="subs-btn" onclick="cycleSubs()"></button>
-                <button class="ctl ctl-rate" id="rate-btn" title="Playback speed" onclick="cycleRate()">1x</button>
+                <button class="ctl ctl-text" id="subs-btn" onclick="cycleSubs()"></button>
+                <button class="ctl ctl-text" id="rate-btn" title="Playback speed" onclick="cycleRate()">1x</button>
                 <button class="ctl ctl-pip" id="pip-btn" onclick="togglePip()"></button>
                 <button class="ctl" id="full-btn" onclick="toggleFull(false)"></button>
                 <button class="ctl ctl-fill" id="fill-btn" onclick="toggleFull(true)"></button>
@@ -786,11 +805,49 @@
       reportRemote();
       initSubs(vid, id);
       vid.addEventListener('error', () => { if (getVid() === vid) toast('This video cannot be played'); });
-      if (after) vid.addEventListener('ended', () => { if (getVid() === vid && isDone(findEp(after.id))) countDown(after); });
+      openVideo(vid, ep);
+      if (after) vid.addEventListener('ended', () => { if (getVid() === vid && canPlay(findEp(after.id))) countDown(after); });
       slot.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+    // An unfinished episode is a playlist of the pieces that are already here, or a plain MP4.
+    let hls = null;
+    function closeHls() { hls?.destroy(); hls = null; }
+    async function openVideo(vid, ep) {
+      closeHls();
+      const whole = '/video/' + ep.id, address = (!isDone(ep) && ep.job.play) || whole;
+      if (!address.endsWith('.m3u8')) { vid.src = address; return; }
+      // The server forgets the pieces some time after the download: go on with the MP4.
+      const goOn = () => {
+        const { currentTime, paused } = vid;
+        closeHls();
+        vid.src = whole;
+        vid.currentTime = currentTime;
+        if (!paused) vid.play().catch(() => {});
+      };
+      await loadHls().catch(() => {});
+      if (getVid() !== vid) return;
+      if (!window.Hls?.isSupported()) { // iPhone: plays it by itself
+        vid.src = address;
+        vid.addEventListener('error', e => { e.stopImmediatePropagation(); goOn(); }, { once: true, capture: true });
+        return;
+      }
+      // The server answers when the piece is there, which can take long.
+      const policy = { maxTimeToFirstByteMs: 6e5, maxLoadTimeMs: 6e5, timeoutRetry: null, errorRetry: { maxNumRetry: 2, retryDelayMs: 1000, maxRetryDelayMs: 4000 } };
+      hls = new Hls({ startPosition: 0, fragLoadPolicy: { default: policy } });
+      hls.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal && getVid() === vid) goOn(); });
+      hls.loadSource(address);
+      hls.attachMedia(vid);
+    }
+    function loadHls() {
+      return window.Hls ? Promise.resolve() : new Promise((ok, no) => {
+        const s = document.createElement('script');
+        s.src = '/hls.js'; s.onload = ok; s.onerror = no;
+        document.head.appendChild(s);
+      });
+    }
+
     function playNext(id) {
-      if (isDone(findEp(id))) playEp(id);
+      if (canPlay(findEp(id))) playEp(id);
       else toast(`${epName(findEp(id).number)} is not downloaded yet`);
     }
     function countDown(ep) {
@@ -900,7 +957,7 @@
     function neighbour(step) {
       const i = current?.episodes.findIndex(e => e.id === nowPlaying?.epId) ?? -1;
       const ep = i < 0 ? null : current.episodes[i + step];
-      return isDone(ep) ? ep : null;
+      return canPlay(ep) ? ep : null;
     }
     function remoteState() {
       const vid = getVid(), p = nowPlaying;
@@ -915,19 +972,18 @@
 
     // Leaving the drama's page takes the player with it.
     new MutationObserver(() => {
-      if (nowPlaying && !getVid()) { nowPlaying = null; reportRemote(); }
+      if (nowPlaying && !getVid()) { closeHls(); nowPlaying = null; reportRemote(); }
     }).observe(app, { childList: true });
 
     async function obeyRemote(c) {
       if (c.do === 'open') return openFromRemote(c.id, c.ep);
       const vid = getVid();
       if (!vid || !nowPlaying) return reportRemote();
-      const limit = t => Math.max(0, Math.min(t, vid.duration || 0));
       if (c.do === 'toggle') {
         cancelNextEp();
         if (vid.paused) startFromRemote(); else vid.pause();
-      } else if (c.do === 'seek') { cancelNextEp(); vid.currentTime = limit(c.value); }
-      else if (c.do === 'jump') { cancelNextEp(); vid.currentTime = limit(vid.currentTime + c.value); }
+      } else if (c.do === 'seek') { cancelNextEp(); seekTo(c.value); }
+      else if (c.do === 'jump') { cancelNextEp(); seekTo(vid.currentTime + c.value); }
       else if (c.do === 'prev' || c.do === 'next') {
         const ep = neighbour(c.do === 'next' ? 1 : -1);
         if (ep) { playEp(ep.id); startFromRemote(); }
@@ -965,7 +1021,7 @@
       if (current?.drama.id !== id || !document.getElementById('player-slot')) await nav('/drama/' + id);
       else await reloadDrama().catch(() => {}); // the episode may be new
       if (turn !== opening) return;
-      if (current?.drama.id !== id || !isDone(findEp(epId))) {
+      if (current?.drama.id !== id || !canPlay(findEp(epId))) {
         toast('This episode is not downloaded');
         return reportRemote();
       }

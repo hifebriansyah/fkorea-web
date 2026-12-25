@@ -1,11 +1,17 @@
 //! Downloads one episode as MP4. Used by the command line and by the web server.
 
-use crate::kisskh::Client;
+use crate::{
+    kisskh::Client,
+    live::{Live, Piece},
+};
 use reqwest::{StatusCode, header::{CONTENT_RANGE, RANGE}};
 use serde::{Deserialize, Serialize};
 use std::{
     path::Path,
-    sync::atomic::{AtomicU64, Ordering::Relaxed},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering::Relaxed},
+    },
     time::{Duration, Instant},
 };
 use tokio::{
@@ -24,6 +30,8 @@ pub struct Progress {
     pub total: AtomicU64,
     pub speed: AtomicU64,
     pub limit: AtomicU64,
+    /// For playing it before it is complete.
+    pub live: Mutex<Option<Arc<Live>>>,
 }
 
 /// The files of one video, put one after another.
@@ -31,6 +39,8 @@ pub struct Progress {
 struct Source {
     urls: Vec<String>,
     hls: bool,
+    /// Empty if the playlist does not say where they are in the files.
+    pieces: Vec<Piece>,
 }
 
 /// Kept next to the unfinished file, so that a download can go on after a restart.
@@ -38,9 +48,8 @@ struct Source {
 struct Resume {
     /// Without the query: signed addresses are new every time.
     urls: Vec<String>,
-    finished: usize,
-    /// Size of all finished files together.
-    bytes: u64,
+    /// Where each finished file ends in ours.
+    ends: Vec<u64>,
 }
 
 fn text(e: impl std::fmt::Display) -> String {
@@ -78,19 +87,35 @@ fn read_playlist(base: &str, playlist: &str) -> Result<Source, String> {
     if playlist.contains("#EXT-X-MAP") {
         return Err("Fragmented MP4 stream is not supported".into());
     }
-    let mut urls = Vec::<String>::new();
+    let (mut urls, mut pieces) = (Vec::<String>::new(), Vec::<Piece>::new());
+    let (mut seconds, mut bytes, mut count) = (0.0, None, 0);
     for line in playlist.lines().map(str::trim) {
-        if !line.is_empty() && !line.starts_with('#') {
+        if let Some(info) = line.strip_prefix("#EXTINF:") {
+            seconds = info.split(',').next().and_then(|n| n.parse().ok()).unwrap_or(0.0);
+        } else if let Some(info) = line.strip_prefix("#EXT-X-BYTERANGE:") {
+            let (len, at) = info.split_once('@').unwrap_or((info, ""));
+            bytes = len.parse::<u64>().ok().map(|len| (len, at.parse::<u64>().ok()));
+        } else if !line.is_empty() && !line.starts_with('#') {
             let url = resolve(base, line)?;
             if urls.last() != Some(&url) {
                 urls.push(url);
             }
+            count += 1;
+            let file = urls.len() - 1;
+            if let Some((len, at)) = bytes.take() {
+                // Without a place, it follows the piece before.
+                let after = pieces.last().filter(|p| p.file == file).map_or(0, |p| p.at + p.len);
+                pieces.push(Piece { seconds, file, at: at.unwrap_or(after), len });
+            }
         }
+    }
+    if pieces.len() != count {
+        pieces.clear();
     }
     if urls.is_empty() {
         return Err("No media segments found in playlist".into());
     }
-    Ok(Source { urls, hls: true })
+    Ok(Source { urls, hls: true, pieces })
 }
 
 async fn find_source(client: &Client, ep_id: u64) -> Result<Source, String> {
@@ -104,7 +129,7 @@ async fn find_source(client: &Client, ep_id: u64) -> Result<Source, String> {
         url = format!("https:{url}");
     }
     if !url.contains(".m3u8") {
-        return Ok(Source { urls: vec![url], hls: false });
+        return Ok(Source { urls: vec![url], hls: false, pieces: vec![] });
     }
     let get = async |url: &str| {
         let resp = client.http.get(url).send().await.and_then(|r| r.error_for_status());
@@ -199,7 +224,7 @@ async fn fetch_all(client: &Client, source: &Source, out: &Path, progress: &Prog
         _ => Resume::default(),
     };
     let size = fs::metadata(&part).await.map(|m| m.len()).unwrap_or(0);
-    let fresh = sample || resume.urls != names || size < resume.bytes;
+    let fresh = sample || resume.urls != names || size < resume.ends.last().copied().unwrap_or(0);
     if fresh {
         resume = Resume { urls: names, ..Default::default() };
         fs::write(&note, serde_json::to_vec(&resume).map_err(text)?).await.map_err(text)?;
@@ -211,15 +236,20 @@ async fn fetch_all(client: &Client, source: &Source, out: &Path, progress: &Prog
     let total = if sample { None } else { total_size(client, &source.urls).await };
     progress.total.store(total.unwrap_or(0), Relaxed);
 
+    let live = if sample { None } else { Live::open(&part, source.pieces.clone(), total.filter(|_| !source.hls), resume.ends.clone()) };
+    let live = live.map(Arc::new);
+    *progress.live.lock().unwrap_or_else(|e| e.into_inner()) = live.clone();
+
     let count = if sample { 1 } else { source.urls.len() };
-    while resume.finished < count {
+    while resume.ends.len() < count {
+        let start = resume.ends.last().copied().unwrap_or(0);
         let mut failed = 0;
         loop {
             let size = file.metadata().await.map_err(text)?.len();
             progress.done.store(size, Relaxed);
-            let url = &source.urls[resume.finished];
+            let url = &source.urls[resume.ends.len()];
             let max = sample.then_some(SAMPLE_BYTES);
-            let Err(e) = fetch(client, url, &mut file, resume.bytes, size - resume.bytes, max, progress).await else { break };
+            let Err(e) = fetch(client, url, &mut file, start, size - start, max, progress).await else { break };
             // Tokio finishes writes in the background: wait, so the size is right.
             file.flush().await.map_err(text)?;
             failed += 1;
@@ -228,8 +258,11 @@ async fn fetch_all(client: &Client, source: &Source, out: &Path, progress: &Prog
             }
             tokio::time::sleep(Duration::from_secs(3 * failed)).await;
         }
-        resume.finished += 1;
-        resume.bytes = file.metadata().await.map_err(text)?.len();
+        let end = file.metadata().await.map_err(text)?.len();
+        resume.ends.push(end);
+        if let Some(live) = &live {
+            live.finished_file(end);
+        }
         fs::write(&note, serde_json::to_vec(&resume).map_err(text)?).await.map_err(text)?;
     }
     progress.speed.store(0, Relaxed);
@@ -283,6 +316,16 @@ mod tests {
         let list = "#EXTM3U\n#EXTINF:1,\n#EXT-X-BYTERANGE:100@0\nhttps://b.test/x0.ts\n#EXTINF:1,\n#EXT-X-BYTERANGE:50@100\nhttps://b.test/x0.ts\n#EXTINF:1,\n#EXT-X-BYTERANGE:70@0\nx1.ts\n";
         let got = read_playlist("https://a.test/dir/list.m3u8", list).unwrap();
         assert_eq!(got.urls, ["https://b.test/x0.ts", "https://a.test/dir/x1.ts"]);
+    }
+
+    #[test]
+    fn knows_where_the_pieces_are() {
+        let list = "#EXTM3U\n#EXTINF:10.5,\n#EXT-X-BYTERANGE:100@0\nx0.ts\n#EXTINF:1,\n#EXT-X-BYTERANGE:50\nx0.ts\n#EXTINF:2,\n#EXT-X-BYTERANGE:70@0\nx1.ts\n";
+        let got = read_playlist("https://a.test/list.m3u8", list).unwrap();
+        let want = [(10.5, 0, 0, 100), (1.0, 0, 100, 50), (2.0, 1, 0, 70)];
+        assert_eq!(got.pieces, want.map(|(seconds, file, at, len)| Piece { seconds, file, at, len }));
+        let whole = read_playlist("https://a.test/list.m3u8", "#EXTINF:1,\nx0.ts\n#EXTINF:1,\n#EXT-X-BYTERANGE:5@0\nx1.ts\n").unwrap();
+        assert!(whole.pieces.is_empty());
     }
 
     #[test]
